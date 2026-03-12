@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image Converter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        background: #080c14;
+        color: #e2e8f0;
+        font-family: 'DM Sans', 'Segoe UI', sans-serif;
+        padding: 40px 20px;
+      }
+
+      .container {
+        max-width: 640px;
+        margin: 0 auto;
+      }
+
+      /* Header */
+      .header {
+        text-align: center;
+        margin-bottom: 36px;
+      }
+      .header-label {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        color: #475569;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        margin-bottom: 12px;
+      }
+      .header h1 {
+        font-size: 38px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        background: linear-gradient(135deg, #e2e8f0, var(--accent));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        transition: background 0.4s;
+      }
+      .header p {
+        color: #475569;
+        font-size: 14px;
+        margin-top: 10px;
+        font-weight: 300;
+      }
+
+      /* Section label */
+      .section-label {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        color: #475569;
+        letter-spacing: 0.12em;
+        margin-bottom: 10px;
+      }
+
+      /* Button group */
+      .btn-group {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .fmt-btn,
+      .quality-btn {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        color: #64748b;
+        border-radius: 8px;
+        cursor: pointer;
+        font-family: 'DM Mono', monospace;
+        transition: all 0.15s;
+      }
+      .fmt-btn {
+        padding: 8px 14px;
+        font-size: 13px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        min-width: 60px;
+      }
+      .fmt-btn .ext {
+        font-weight: 600;
+      }
+      .fmt-btn .desc {
+        font-size: 10px;
+        opacity: 0.7;
+      }
+
+      .quality-btn {
+        padding: 8px 14px;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* Drop zone */
+      #dropzone {
+        border: 2px dashed rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 48px 32px;
+        text-align: center;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.015);
+        transition: all 0.2s;
+        margin-bottom: 28px;
+        margin-top: 24px;
+      }
+      #dropzone.dragging {
+        border-color: var(--accent-mid);
+        background: var(--accent-faint);
+      }
+      .drop-icon {
+        font-size: 32px;
+        opacity: 0.4;
+        margin-bottom: 12px;
+      }
+      .drop-title {
+        font-size: 15px;
+        color: #94a3b8;
+        font-weight: 500;
+      }
+      .drop-sub {
+        font-size: 12px;
+        color: #475569;
+        margin-top: 6px;
+      }
+      .drop-sub span {
+        font-family: 'DM Mono', monospace;
+        color: var(--accent);
+      }
+      #converting-msg {
+        font-family: 'DM Mono', monospace;
+        font-size: 14px;
+        color: var(--accent);
+        animation: pulse 1s infinite;
+      }
+
+      /* Results */
+      #results-section {
+        display: none;
+      }
+      .results-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .results-count {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        color: #475569;
+        letter-spacing: 0.12em;
+      }
+      .results-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      #download-all-btn {
+        padding: 7px 14px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-family: 'DM Mono', monospace;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.2s;
+        white-space: nowrap;
+        background: var(--accent-subtle);
+        border: 1px solid var(--accent-mid);
+        color: var(--accent);
+      }
+      #download-all-btn:disabled {
+        background: rgba(255, 255, 255, 0.04);
+        color: #475569;
+        cursor: not-allowed;
+        border-color: rgba(255, 255, 255, 0.1);
+      }
+      #download-all-btn:not(:disabled):hover {
+        background: var(--accent-hover);
+      }
+
+      #clear-btn {
+        background: none;
+        border: none;
+        color: #475569;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: 'DM Mono', monospace;
+      }
+
+      #results-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* Card */
+      .card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 16px;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        animation: slideIn 0.3s ease both;
+      }
+      .card img {
+        width: 56px;
+        height: 56px;
+        object-fit: cover;
+        border-radius: 8px;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .card-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .card-name-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card-name {
+        font-family: 'DM Mono', monospace;
+        font-size: 13px;
+        color: #e2e8f0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .card-badge {
+        font-size: 10px;
+        font-family: 'DM Mono', monospace;
+        padding: 1px 6px;
+        border-radius: 4px;
+        flex-shrink: 0;
+      }
+      .card-meta {
+        display: flex;
+        gap: 12px;
+        margin-top: 4px;
+        flex-wrap: wrap;
+      }
+      .card-size {
+        font-size: 11px;
+        color: #64748b;
+      }
+      .card-savings {
+        font-size: 11px;
+        font-family: 'DM Mono', monospace;
+      }
+      .card-savings.smaller {
+        color: #34d399;
+      }
+      .card-savings.larger {
+        color: #f87171;
+      }
+      .card-dl {
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 12px;
+        text-decoration: none;
+        font-family: 'DM Mono', monospace;
+        white-space: nowrap;
+        transition: all 0.2s;
+        flex-shrink: 0;
+      }
+
+      /* Quality hint */
+      #quality-hint {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #475569;
+      }
+
+      /* Section spacing */
+      .section {
+        margin-bottom: 24px;
+      }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar {
+        width: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 2px;
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <div class="header-label">Image Converter</div>
+        <h1 id="header-title">→ .webp</h1>
+        <p>Convert any image to your chosen format — right in the browser.</p>
+      </div>
+
+      <!-- Output Format -->
+      <div class="section">
+        <div class="section-label">OUTPUT FORMAT</div>
+        <div class="btn-group" id="format-group">
+          <button
+            class="fmt-btn"
+            data-ext="webp"
+            data-mime="image/webp"
+            data-color="#6366f1"
+            data-desc="Best for web"
+          >
+            <span class="ext">.webp</span><span class="desc">Best for web</span>
+          </button>
+          <button
+            class="fmt-btn"
+            data-ext="png"
+            data-mime="image/png"
+            data-color="#0ea5e9"
+            data-desc="Lossless"
+          >
+            <span class="ext">.png</span><span class="desc">Lossless</span>
+          </button>
+          <button
+            class="fmt-btn"
+            data-ext="jpeg"
+            data-mime="image/jpeg"
+            data-color="#f59e0b"
+            data-desc="Universal"
+          >
+            <span class="ext">.jpg</span><span class="desc">Universal</span>
+          </button>
+          <button
+            class="fmt-btn"
+            data-ext="avif"
+            data-mime="image/avif"
+            data-color="#10b981"
+            data-desc="Next-gen"
+          >
+            <span class="ext">.avif</span><span class="desc">Next-gen</span>
+          </button>
+          <button
+            class="fmt-btn"
+            data-ext="gif"
+            data-mime="image/gif"
+            data-color="#ec4899"
+            data-desc="Animated"
+          >
+            <span class="ext">.gif</span><span class="desc">Animated</span>
+          </button>
+          <button
+            class="fmt-btn"
+            data-ext="bmp"
+            data-mime="image/bmp"
+            data-color="#8b5cf6"
+            data-desc="Raw bitmap"
+          >
+            <span class="ext">.bmp</span><span class="desc">Raw bitmap</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quality -->
+      <div class="section">
+        <div class="section-label">QUALITY PRESET</div>
+        <div class="btn-group" id="quality-group">
+          <button
+            class="quality-btn"
+            data-value=""
+            data-desc="Perfect quality, larger file"
+          >
+            ◈ Lossless
+          </button>
+          <button
+            class="quality-btn"
+            data-value="1.0"
+            data-desc="Near-lossless, 100%"
+          >
+            ◆ Maximum
+          </button>
+          <button
+            class="quality-btn"
+            data-value="0.9"
+            data-desc="Excellent quality, 90%"
+          >
+            ◇ High
+          </button>
+          <button
+            class="quality-btn"
+            data-value="0.8"
+            data-desc="Great for web, 80%"
+          >
+            ○ Balanced
+          </button>
+          <button
+            class="quality-btn"
+            data-value="0.6"
+            data-desc="Smaller files, 60%"
+          >
+            ◌ Compressed
+          </button>
+        </div>
+        <div id="quality-hint">Great for web, 80%</div>
+      </div>
+
+      <!-- Drop zone -->
+      <div id="dropzone">
+        <input
+          type="file"
+          id="file-input"
+          accept="image/*"
+          multiple
+          style="display: none"
+        />
+        <div id="drop-idle">
+          <div class="drop-icon">⬡</div>
+          <div class="drop-title">Drop images here</div>
+          <div class="drop-sub">
+            or click to browse · converts to <span id="drop-ext">.webp</span>
+          </div>
+        </div>
+        <div id="converting-msg" style="display: none">Converting…</div>
+      </div>
+
+      <!-- Results -->
+      <div id="results-section">
+        <div class="results-header">
+          <div class="results-count" id="results-count">
+            CONVERTED — 0 FILES
+          </div>
+          <div class="results-actions">
+            <button id="download-all-btn" style="display: none">
+              ⬇ Download all
+            </button>
+            <button id="clear-btn">clear all</button>
+          </div>
+        </div>
+        <div id="results-list"></div>
+      </div>
+    </div>
+
+    <script>
+      // ── State ──────────────────────────────────────────────────────────────
+      let currentFormat = { ext: 'webp', mime: 'image/webp', color: '#6366f1' };
+      let currentQuality = 0.8;
+      let results = [];
+
+      // ── CSS variables helper ───────────────────────────────────────────────
+      function setAccent(color) {
+        const r = document.documentElement;
+        r.style.setProperty('--accent', color);
+        r.style.setProperty('--accent-mid', color + '99');
+        r.style.setProperty('--accent-faint', color + '0d');
+        r.style.setProperty('--accent-subtle', color + '22');
+        r.style.setProperty('--accent-hover', color + '44');
+      }
+      setAccent('#6366f1');
+
+      // ── Format buttons ─────────────────────────────────────────────────────
+      const formatBtns = document.querySelectorAll('.fmt-btn');
+      formatBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentFormat = {
+            ext: btn.dataset.ext,
+            mime: btn.dataset.mime,
+            color: btn.dataset.color,
+          };
+          setAccent(currentFormat.color);
+          document.getElementById('header-title').textContent =
+            `→ .${currentFormat.ext}`;
+          document.getElementById('drop-ext').textContent =
+            `.${currentFormat.ext}`;
+          document.getElementById('converting-msg').style.color =
+            currentFormat.color;
+          updateFormatButtons();
+          updateQualityButtons();
+          updateDownloadAllBtn();
+        });
+      });
+
+      function updateFormatButtons() {
+        formatBtns.forEach((btn) => {
+          const active = btn.dataset.ext === currentFormat.ext;
+          btn.style.background = active
+            ? currentFormat.color + '22'
+            : 'rgba(255,255,255,0.03)';
+          btn.style.border = `1px solid ${active ? currentFormat.color + '66' : 'rgba(255,255,255,0.07)'}`;
+          btn.style.color = active ? currentFormat.color : '#64748b';
+        });
+      }
+      updateFormatButtons();
+
+      // ── Quality buttons ────────────────────────────────────────────────────
+      const qualityBtns = document.querySelectorAll('.quality-btn');
+      qualityBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentQuality =
+            btn.dataset.value === '' ? null : parseFloat(btn.dataset.value);
+          document.getElementById('quality-hint').textContent =
+            btn.dataset.desc;
+          updateQualityButtons();
+        });
+      });
+      // default: Balanced (0.8)
+      qualityBtns[3].click();
+
+      function updateQualityButtons() {
+        qualityBtns.forEach((btn) => {
+          const val =
+            btn.dataset.value === '' ? null : parseFloat(btn.dataset.value);
+          const active = val === currentQuality;
+          btn.style.background = active
+            ? currentFormat.color + '22'
+            : 'rgba(255,255,255,0.03)';
+          btn.style.border = `1px solid ${active ? currentFormat.color + '66' : 'rgba(255,255,255,0.07)'}`;
+          btn.style.color = active ? currentFormat.color : '#64748b';
+        });
+      }
+
+      // ── Drop zone ──────────────────────────────────────────────────────────
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('file-input');
+
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => convertFiles(e.target.files));
+
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragging');
+      });
+      dropzone.addEventListener('dragleave', () =>
+        dropzone.classList.remove('dragging'),
+      );
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragging');
+        convertFiles(e.dataTransfer.files);
+      });
+
+      // ── Helpers ────────────────────────────────────────────────────────────
+      function formatBytes(bytes) {
+        if (!bytes) return '—';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(2) + ' MB';
+      }
+
+      function baseName(name) {
+        return name.replace(/\.[^.]+$/, '');
+      }
+
+      // ── Convert ────────────────────────────────────────────────────────────
+      async function convertFiles(files) {
+        const imageFiles = Array.from(files).filter((f) =>
+          f.type.startsWith('image/'),
+        );
+        if (!imageFiles.length) return;
+
+        const fmt = { ...currentFormat };
+        const quality = currentQuality;
+
+        document.getElementById('drop-idle').style.display = 'none';
+        document.getElementById('converting-msg').style.display = 'block';
+        document.getElementById('converting-msg').textContent =
+          `Converting to .${fmt.ext}…`;
+
+        const newItems = await Promise.all(
+          imageFiles.map(
+            (file) =>
+              new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                  const img = new Image();
+                  img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.naturalWidth;
+                    canvas.height = img.naturalHeight;
+                    const ctx = canvas.getContext('2d');
+                    if (['jpeg', 'bmp', 'gif'].includes(fmt.ext)) {
+                      ctx.fillStyle = '#ffffff';
+                      ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    }
+                    ctx.drawImage(img, 0, 0);
+
+                    const done = (blob, usedExt, usedColor) => {
+                      resolve({
+                        name: file.name,
+                        previewUrl: e.target.result,
+                        convertedUrl: URL.createObjectURL(blob),
+                        originalSize: file.size,
+                        convertedSize: blob.size,
+                        ext: usedExt,
+                        color: usedColor,
+                        id: Math.random().toString(36).slice(2),
+                      });
+                    };
+
+                    canvas.toBlob(
+                      (blob) => {
+                        if (!blob) {
+                          canvas.toBlob(
+                            (fb) => done(fb, 'png', '#0ea5e9'),
+                            'image/png',
+                          );
+                        } else {
+                          done(blob, fmt.ext, fmt.color);
+                        }
+                      },
+                      fmt.mime,
+                      quality === null ? undefined : quality,
+                    );
+                  };
+                  img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+              }),
+          ),
+        );
+
+        results = [...newItems, ...results];
+        renderResults();
+
+        document.getElementById('converting-msg').style.display = 'none';
+        document.getElementById('drop-idle').style.display = 'block';
+        fileInput.value = '';
+      }
+
+      // ── Render results ─────────────────────────────────────────────────────
+      function renderResults() {
+        const section = document.getElementById('results-section');
+        const list = document.getElementById('results-list');
+        const count = document.getElementById('results-count');
+
+        if (!results.length) {
+          section.style.display = 'none';
+          return;
+        }
+        section.style.display = 'block';
+        count.textContent = `CONVERTED — ${results.length} FILE${results.length !== 1 ? 'S' : ''}`;
+        updateDownloadAllBtn();
+
+        list.innerHTML = '';
+        results.forEach((item, i) => {
+          const savings =
+            item.originalSize && item.convertedSize
+              ? Math.round((1 - item.convertedSize / item.originalSize) * 100)
+              : null;
+
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.style.animationDelay = `${i * 0.05}s`;
+
+          const savingsHTML =
+            savings !== null
+              ? `<span class="card-savings ${savings > 0 ? 'smaller' : 'larger'}">${savings > 0 ? `↓ ${savings}% smaller` : `↑ ${Math.abs(savings)}% larger`}</span>`
+              : '';
+
+          card.innerHTML = `
+          <img src="${item.previewUrl}" alt="${item.name}" />
+          <div class="card-info">
+            <div class="card-name-row">
+              <div class="card-name">${baseName(item.name)}.${item.ext}</div>
+              <span class="card-badge" style="background:${item.color}22;color:${item.color};border:1px solid ${item.color}44">.${item.ext}</span>
+            </div>
+            <div class="card-meta">
+              <span class="card-size">${formatBytes(item.originalSize)} → ${formatBytes(item.convertedSize)}</span>
+              ${savingsHTML}
+            </div>
+          </div>
+          <a class="card-dl"
+            href="${item.convertedUrl}"
+            download="${baseName(item.name)}.${item.ext}"
+            style="background:${item.color}22;border:1px solid ${item.color}44;color:${item.color}"
+          >↓ Download</a>
+        `;
+
+          // hover on download link
+          const dl = card.querySelector('.card-dl');
+          dl.addEventListener(
+            'mouseenter',
+            () => (dl.style.background = item.color + '44'),
+          );
+          dl.addEventListener(
+            'mouseleave',
+            () => (dl.style.background = item.color + '22'),
+          );
+
+          list.appendChild(card);
+        });
+      }
+
+      // ── Download All ───────────────────────────────────────────────────────
+      function updateDownloadAllBtn() {
+        const btn = document.getElementById('download-all-btn');
+        if (results.length > 1) {
+          btn.style.display = 'flex';
+          btn.style.background = currentFormat.color + '22';
+          btn.style.borderColor = currentFormat.color + '55';
+          btn.style.color = currentFormat.color;
+          btn.textContent = `⬇ Download all (${results.length})`;
+        } else {
+          btn.style.display = 'none';
+        }
+      }
+
+      document
+        .getElementById('download-all-btn')
+        .addEventListener('click', async () => {
+          if (!results.length) return;
+          const btn = document.getElementById('download-all-btn');
+          btn.disabled = true;
+          btn.textContent = '⏳ Zipping…';
+
+          const zip = new JSZip();
+          await Promise.all(
+            results.map(async (item) => {
+              const res = await fetch(item.convertedUrl);
+              const blob = await res.blob();
+              zip.file(`${baseName(item.name)}.${item.ext}`, blob);
+            }),
+          );
+
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'converted-images.zip';
+          a.click();
+          URL.revokeObjectURL(url);
+
+          btn.disabled = false;
+          updateDownloadAllBtn();
+        });
+
+      // ── Clear all ──────────────────────────────────────────────────────────
+      document.getElementById('clear-btn').addEventListener('click', () => {
+        results.forEach((item) => URL.revokeObjectURL(item.convertedUrl));
+        results = [];
+        renderResults();
+      });
+    </script>
+  </body>
+</html>
